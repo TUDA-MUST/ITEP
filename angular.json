@@ -96,23 +96,23 @@
           }
         },
         "storybook": {
-          "builder": "@storybook/angular:start-storybook",
+          "builder": "@storybook/angular-vite:start-storybook",
           "options": {
             "configDir": ".storybook",
             "browserTarget": "phased:build",
             "compodoc": false,
             "port": 6006,
             "styles": ["src/styles.scss"],
-            "experimentalZoneless": true
+            "zoneless": true
           }
         },
         "build-storybook": {
-          "builder": "@storybook/angular:build-storybook",
+          "builder": "@storybook/angular-vite:build-storybook",
           "options": {
             "browserTarget": "phased:build",
             "compodoc": false,
             "styles": ["src/styles.scss"],
-            "experimentalZoneless": true
+            "zoneless": true
           }
         },
         "test": {
