@@ -19,7 +19,7 @@ jobs:
           pnpm version ${{ github.event.release.tag_name }} --git-tag-version=false
           pnpm install --frozen-lockfile
           pnpm approve-builds --all
-          pnpm run build -- --base-href https://TUDA-MUST.github.io/ITEP/
+          pnpm run build --base-href https://TUDA-MUST.github.io/ITEP/
           cp dist/phased/browser/index.html dist/phased/browser/404.html
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
