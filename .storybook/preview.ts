@@ -1,4 +1,4 @@
-import { definePreview } from '@storybook/angular';
+import { definePreview } from '@storybook/angular-vite';
 import addonLinks from '@storybook/addon-links';
 import addonDocs from '@storybook/addon-docs';
 

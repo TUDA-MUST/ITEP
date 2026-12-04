@@ -1,5 +1,5 @@
 import preview from '../../../../../.storybook/preview';
-import { applicationConfig } from '@storybook/angular';
+import { applicationConfig } from '@storybook/angular-vite';
 import { provideRouter } from '@angular/router';
 import { CitationComponent } from './citation.component';
 

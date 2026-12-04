@@ -1,5 +1,5 @@
 import preview from '../../../../../.storybook/preview';
-import { moduleMetadata } from '@storybook/angular';
+import { moduleMetadata } from '@storybook/angular-vite';
 import { BeamformingComponent } from './beamforming.component';
 import * as componentMetadata from './beamforming.component.metadata';
 

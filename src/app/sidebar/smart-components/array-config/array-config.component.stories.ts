@@ -1,5 +1,5 @@
 import preview from '../../../../../.storybook/preview';
-import { moduleMetadata } from '@storybook/angular';
+import { moduleMetadata } from '@storybook/angular-vite';
 import { ArrayConfigComponent } from './array-config.component';
 import * as componentMetadata from './array-config.component.metadata';
 
