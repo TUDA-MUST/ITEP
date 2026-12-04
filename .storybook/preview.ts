@@ -1,6 +1,8 @@
-import type { Preview } from '@storybook/angular';
+import { definePreview } from '@storybook/angular';
+import addonLinks from '@storybook/addon-links';
+import addonDocs from '@storybook/addon-docs';
 
-const preview: Preview = {
+export default definePreview({
   parameters: {
     viewport: {
       options: {
@@ -15,6 +17,5 @@ const preview: Preview = {
     backgrounds: { value: 'dark' },
     viewport: { value: 'sidebar' },
   },
-};
-
-export default preview;
+  addons: [addonLinks(), addonDocs()],
+});

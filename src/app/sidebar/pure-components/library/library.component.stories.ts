@@ -1,9 +1,10 @@
-import { type Meta, type StoryObj, applicationConfig } from '@storybook/angular';
+import preview from '../../../../../.storybook/preview';
+import { applicationConfig } from '@storybook/angular';
 import { provideRouter } from '@angular/router';
 import { LibraryComponent } from './library.component';
 import { presets } from 'src/app/presets';
 
-const meta: Meta<LibraryComponent> = {
+const meta = preview.meta({
   title: 'Sidebar/Library',
   component: LibraryComponent,
   decorators: [
@@ -11,25 +12,22 @@ const meta: Meta<LibraryComponent> = {
       providers: [provideRouter([])],
     }),
   ],
+  globals: {
+    viewport: { value: 'sidebar' },
+  },
   parameters: {
     layout: 'centered',
-    viewport: {
-      defaultViewport: 'sidebar',
-    },
   },
-};
+});
 
-export default meta;
-type Story = StoryObj<LibraryComponent>;
-
-export const WithPresets: Story = {
+export const WithPresets = meta.story({
   args: {
     presets,
   },
-};
+});
 
-export const Empty: Story = {
+export const Empty = meta.story({
   args: {
     presets: [],
   },
-};
+});

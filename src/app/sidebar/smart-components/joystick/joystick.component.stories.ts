@@ -1,7 +1,7 @@
-import { type Meta, type StoryObj } from '@storybook/angular';
+import preview from '../../../../../.storybook/preview';
 import { JoystickComponent } from './joystick.component';
 
-const meta: Meta<JoystickComponent> = {
+const meta = preview.meta({
   title: 'Controls/Joystick',
   component: JoystickComponent,
   argTypes: {
@@ -10,21 +10,18 @@ const meta: Meta<JoystickComponent> = {
   parameters: {
     layout: 'centered',
   },
-};
+});
 
-export default meta;
-type Story = StoryObj<JoystickComponent>;
-
-export const Enabled: Story = {
+export const Enabled = meta.story({
   args: {
     disabled: false,
     positionInput: { az: 0, el: 0 },
   },
-};
+});
 
-export const Disabled: Story = {
+export const Disabled = meta.story({
   args: {
     disabled: true,
     positionInput: { az: 0, el: 0 },
   },
-};
+});

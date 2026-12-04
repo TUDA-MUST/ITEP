@@ -1,6 +1,5 @@
-import type { StorybookConfig } from '@storybook/angular';
-
-const config: StorybookConfig = {
+import { defineMain } from '@storybook/angular/node';
+export default defineMain({
   stories: ['../src/**/*.mdx', '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)'],
   addons: ['@storybook/addon-links', '@storybook/addon-docs'],
   framework: {
@@ -9,5 +8,4 @@ const config: StorybookConfig = {
   },
   docs: {},
   staticDirs: ['../src/'],
-};
-export default config;
+});
