@@ -1,8 +1,9 @@
-import { type Meta, type StoryObj, applicationConfig } from '@storybook/angular';
+import preview from '../../../../../.storybook/preview';
+import { applicationConfig } from '@storybook/angular';
 import { provideRouter } from '@angular/router';
 import { CitationComponent } from './citation.component';
 
-const meta: Meta<CitationComponent> = {
+const meta = preview.meta({
   title: 'Sidebar/Citation',
   component: CitationComponent,
   decorators: [
@@ -13,12 +14,9 @@ const meta: Meta<CitationComponent> = {
   parameters: {
     layout: 'centered',
   },
-};
+});
 
-export default meta;
-type Story = StoryObj<CitationComponent>;
-
-export const Academic: Story = {
+export const Academic = meta.story({
   args: {
     citation: {
       kind: 'Academic',
@@ -31,9 +29,9 @@ export const Academic: Story = {
     },
     citationIndex: 0,
   },
-};
+});
 
-export const Industrial: Story = {
+export const Industrial = meta.story({
   args: {
     citation: {
       kind: 'Industrial',
@@ -45,11 +43,11 @@ export const Industrial: Story = {
     },
     citationIndex: 1,
   },
-};
+});
 
-export const Empty: Story = {
+export const Empty = meta.story({
   args: {
     citation: null,
     citationIndex: 0,
   },
-};
+});

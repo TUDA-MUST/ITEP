@@ -1,27 +1,18 @@
-import { type Meta, type StoryObj, applicationConfig } from '@storybook/angular';
-import { provideAnimations } from '@angular/platform-browser/animations';
+import preview from '../../../../../.storybook/preview';
 import { KPIComponent } from './kpi.component';
 
-const meta: Meta<KPIComponent> = {
+const meta = preview.meta({
   title: 'Sidebar/KPI',
   component: KPIComponent,
-  decorators: [
-    applicationConfig({
-      providers: [provideAnimations()],
-    }),
-  ],
   argTypes: {
     hoveredKpi: { action: 'hoveredKpi' },
   },
   parameters: {
     layout: 'centered',
   },
-};
+});
 
-export default meta;
-type Story = StoryObj<KPIComponent>;
-
-export const WithKPIs: Story = {
+export const WithKPIs = meta.story({
   args: {
     kpis: {
       numElements: 64,
@@ -49,10 +40,10 @@ export const WithKPIs: Story = {
       },
     },
   },
-};
+});
 
-export const Empty: Story = {
+export const Empty = meta.story({
   args: {
     kpis: undefined,
   },
-};
+});

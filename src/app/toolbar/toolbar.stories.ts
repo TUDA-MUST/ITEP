@@ -1,15 +1,12 @@
-import type { Meta, StoryObj } from '@storybook/angular';
+import preview from '../../../.storybook/preview';
 import { ToolbarComponent } from './toolbar.component';
 
-const meta: Meta<ToolbarComponent> = {
+const meta = preview.meta({
   title: 'Toolbar',
   component: ToolbarComponent,
   parameters: {
     layout: 'fullscreen',
   },
-};
+});
 
-export default meta;
-type Story = StoryObj<ToolbarComponent>;
-
-export const Default: Story = {};
+export const Default = meta.story();
