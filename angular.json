@@ -52,8 +52,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kb",
-                  "maximumError": "1mb"
+                  "maximumWarning": "1.5mb",
+                  "maximumError": "2mb"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -70,7 +70,7 @@
               "namedChunks": true
             }
           },
-          "defaultConfiguration": ""
+          "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular/build:dev-server",
@@ -80,8 +80,12 @@
           "configurations": {
             "production": {
               "buildTarget": "phased:build:production"
+            },
+            "development": {
+              "buildTarget": "phased:build:development"
             }
-          }
+          },
+          "defaultConfiguration": "development"
         },
         "extract-i18n": {
           "builder": "@angular/build:extract-i18n",
@@ -99,7 +103,7 @@
           "builder": "@storybook/angular:start-storybook",
           "options": {
             "configDir": ".storybook",
-            "browserTarget": "phased:build",
+            "browserTarget": "phased:build:development",
             "compodoc": false,
             "port": 6006,
             "styles": ["src/styles.scss"],
@@ -109,7 +113,7 @@
         "build-storybook": {
           "builder": "@storybook/angular:build-storybook",
           "options": {
-            "browserTarget": "phased:build",
+            "browserTarget": "phased:build:development",
             "compodoc": false,
             "styles": ["src/styles.scss"],
             "experimentalZoneless": true

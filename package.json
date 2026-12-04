@@ -15,7 +15,7 @@
     "build-storybook": "ng run phased:build-storybook",
     "playwright": "npx playwright test",
     "size": "ng build --stats-json",
-    "display": "npx esbuild-visualizer --metadata=dist/phased/stats.json --open=true"
+    "display": "npx esbuild-visualizer --metadata=dist/phased/browser-stats.json --open=true"
   },
   "private": true,
   "dependencies": {
