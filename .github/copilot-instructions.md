@@ -1,5 +1,11 @@
 # Copilot instructions for ITEP
 
+## Git workflow
+
+- Rebase feature branches onto the target branch before merging or when integrating updates.
+- Prefer rebase over merge commits for branch integration.
+- Do not create merge commits unless the user explicitly requests a merge or merge commits are required to resolve repository policy or workflow constraints.
+
 ## Build, test, lint, and related commands
 
 - Use **Node 24** to match CI (`.github/workflows/QC.yml`).
