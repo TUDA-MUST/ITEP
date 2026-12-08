@@ -47,7 +47,7 @@
     "@babel/core": "^8.0.9",
     "@chromatic-com/storybook": "^5.6.1",
     "@eslint/js": "10.0.1",
-    "@playwright/test": "^1.64.1",
+    "@playwright/test": "^1.65.2",
     "@storybook/addon-docs": "^11.0.2",
     "@storybook/addon-links": "^11.0.2",
     "@storybook/angular-vite": "^11.0.2",
