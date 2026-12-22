@@ -39,8 +39,8 @@ importers:
         specifier: 22.3.3
         version: 22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2)
       '@babylonjs/lite':
-        specifier: 1.44.0
-        version: 1.44.0
+        specifier: 1.48.0
+        version: 1.48.0
       '@ngrx/signals':
         specifier: 22.0.1
         version: 22.0.1(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2)
@@ -562,8 +562,8 @@ packages:
     resolution: {integrity: sha512-eBREGwDHRPHtdsg44t071GE2KRDEuJrf0J2uT5/qvJPB2+pfPZOKlx93dMZOFkE7QW5G0JWoczySD7a01Jf0iw==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babylonjs/lite@1.44.0':
-    resolution: {integrity: sha512-P3+yJBu0sHhWZ6UK7A+c5ZcJWThMRS3D5sbPybYFWh1qT0SFpz7rk4QRHBgSJPdm8+nEDEJerKxW3Q+vW9DszQ==}
+  '@babylonjs/lite@1.48.0':
+    resolution: {integrity: sha512-8LHvObFEtEZW5N2+Hi6zAzXHY1Ir9pGTB6FropShn4W8rc4AQvgCnmAD9ly8i37rPdc7wAFjHi4KpL/1l37G3g==}
     peerDependencies:
       '@babylonjs/havok': ^1.3.0
       '@webgpu/types': ^0.1.52
@@ -5620,7 +5620,7 @@ snapshots:
       '@babel/helper-string-parser': 8.1.3
       '@babel/helper-validator-identifier': 8.0.6
 
-  '@babylonjs/lite@1.44.0':
+  '@babylonjs/lite@1.48.0':
     dependencies:
       '@types/webxr': 0.5.24
 
