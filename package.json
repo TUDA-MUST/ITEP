@@ -55,7 +55,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "angular-eslint": "22.8.0",
-    "chromatic": "^19.0.0",
+    "chromatic": "^19.0.3",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-storybook": "^11.0.6",
