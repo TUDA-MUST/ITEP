@@ -38,7 +38,7 @@
     "tslib": "^2.9.1"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "^3.0.1",
+    "@analogjs/vite-plugin-angular": "^3.2.1",
     "@angular-eslint/builder": "22.9.0",
     "@angular-eslint/schematics": "22.9.0",
     "@angular/build": "22.3.2",
