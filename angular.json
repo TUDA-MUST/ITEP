@@ -30,7 +30,10 @@
             "sourceMap": true,
             "optimization": false,
             "namedChunks": true,
-            "allowedCommonJsDependencies": ["@babylonjs/inspector"],
+            "allowedCommonJsDependencies": [
+              "@babylonjs/inspector",
+              "@stdlib/math-base-special-besselj1"
+            ],
             "browser": "src/main.ts",
             "loader": {
               ".wgsl": "text"
