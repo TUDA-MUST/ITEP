@@ -1,8 +1,9 @@
 name: Bundle size
 
-# Builds the PR and its base branch for production and reports the bundle size
-# difference: in the job summary, and as a pull request artifact named "bundle-size"
-# (GitHub feature preview; viewers enable "Pull Request Artifacts" under Feature preview).
+# Builds the PR and its baseline for production and reports the bundle size:
+# - a PR comment that is updated on every push (and the job summary),
+# - an interactive Sonda report in the PR's "Artifacts" tab
+#   (GitHub feature preview; viewers enable "Pull Request Artifacts" under Feature preview).
 
 on:
   pull_request:
@@ -19,21 +20,20 @@ permissions:
   contents: read
 
 jobs:
-  report:
+  # Runs the PR's code, so it only gets a read-only token.
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
     steps:
+      # The pull_request ref is a merge commit: its first parent is the base the PR is compared with.
       - name: Check out the pull request
         uses: actions/checkout@v7
         with:
           path: head
-      - name: Check out the base branch
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
+          fetch-depth: 2
+      - name: Check out the baseline
+        run: git -C head worktree add --detach ../base HEAD^1
       - name: Setup pnpm
         uses: pnpm/action-setup@v6.1.1
         with:
@@ -43,19 +43,30 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
-          cache-dependency-path: |
-            head/pnpm-lock.yaml
-            base/pnpm-lock.yaml
+          cache-dependency-path: head/pnpm-lock.yaml
 
-      - name: Build the pull request
+      - name: Install the pull request
         working-directory: head
         run: |
           pnpm install --frozen-lockfile
           pnpm approve-builds --all
-          pnpm exec ng build --configuration production --stats-json
 
-      # The base may fail to build (for example over budget); the report then shows the PR alone.
-      - name: Build the base branch
+      # Sonda maps the bundle back to its sources, which needs source maps.
+      # This build is only for the analysis; the sizes come from the build below.
+      - name: Sonda report
+        working-directory: head
+        run: |
+          mkdir -p ../out
+          pnpm exec ng build --configuration production --stats-json --source-map
+          npx --yes --package sonda@0.15.0 sonda-angular --no-open --outputDir ../sonda --filename bundle-analysis
+          node scripts/embed-sonda-report.mjs ../sonda/bundle-analysis.html ../out/bundle-analysis.html
+
+      - name: Build the pull request
+        working-directory: head
+        run: pnpm exec ng build --configuration production --stats-json
+
+      # The baseline may fail to build (for example over budget); the report then shows the PR alone.
+      - name: Build the baseline
         working-directory: base
         continue-on-error: true
         run: |
@@ -64,19 +75,50 @@ jobs:
           pnpm exec ng build --configuration production --stats-json
 
       - name: Write the report
+        working-directory: head
         run: |
-          node head/scripts/bundle-size-report.mjs head/dist/phased base/dist/phased > bundle-size.md
-          cat bundle-size.md >> "$GITHUB_STEP_SUMMARY"
+          node scripts/bundle-size-report.mjs dist/phased ../base/dist/phased > ../out/bundle-size.md
+          cat ../out/bundle-size.md >> "$GITHUB_STEP_SUMMARY"
 
-      # Fork and Dependabot PRs get a read-only token, so they only get the job summary.
-      - name: Publish as pull request artifact
-        if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bundle-size
+          path: out/
+          retention-days: 14
+
+  # Posts the results. Never runs the PR's code.
+  # Fork PRs get a read-only token whatever this asks for, so they only get the job summary.
+  publish:
+    needs: build
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: bundle-size
+          path: out
+
+      - name: Update the PR comment
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- bundle-size-report -->")))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@out/bundle-size.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@out/bundle-size.md > /dev/null
+          fi
+
+      # Pull request artifacts are a preview feature, so a failure here doesn't fail the check.
+      - name: Publish the Sonda report as pull request artifact
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           gh extension install github/gh-pr-artifact
-          gh pr-artifact publish "${{ github.event.pull_request.html_url }}" \
-            --name bundle-size \
-            --body-file bundle-size.md \
+          gh pr-artifact publish "${{ github.event.pull_request.html_url }}" out/bundle-analysis.html \
+            --name bundle-analysis \
             --commit "${{ github.event.pull_request.head.sha }}"

@@ -10,14 +10,22 @@
  *   node scripts/bundle-size-report.mjs <head-dist> [base-dist] > report.md
  *
  * <head-dist> / <base-dist> are build output folders such as dist/phased
- * (the folder that contains browser/ and browser-stats.json).
+ * (the folder that contains browser/ and browser-stats.json). The initial
+ * budget is read from ./angular.json when it exists.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
+// The PR comment is found and updated by this marker.
+const MARKER = '<!-- bundle-size-report -->';
 const ENTRY_POINTS = [/(^|\/)src\/main\.ts$/, /polyfills/, /^angular:styles\/global:/];
 const PACKAGE_ROWS = 15;
+const KINDS = [
+  ['initial', 'Initial'],
+  ['lazy', 'On demand'],
+  ['total', 'Total'],
+];
 
 function loadBuild(dir) {
   const statsFile = join(dir, 'browser-stats.json');
@@ -60,39 +68,150 @@ function loadBuild(dir) {
   const lazyFiles = outputs.filter((o) => !initial.has(o.name));
 
   // Bytes each npm package (or the app's own code) contributes to the output.
+  // esbuild's bytesInOutput is measured before Angular's final optimization pass,
+  // so scale each chunk's inputs to the chunk's real size.
   const packages = new Map();
   for (const o of outputs) {
-    for (const [input, { bytesInOutput }] of Object.entries(o.info.inputs ?? {})) {
+    const inputs = Object.entries(o.info.inputs ?? {});
+    const measured = inputs.reduce((total, [, input]) => total + input.bytesInOutput, 0);
+    const scale = measured ? o.raw / measured : 0;
+    for (const [input, { bytesInOutput }] of inputs) {
       const match = input.match(
         /node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?((?:@[^/]+\/)?[^/]+)/,
       );
       const key = match ? match[1] : input.startsWith('src/') ? '(app source)' : '(other)';
       const entry = packages.get(key) ?? { initial: 0, lazy: 0 };
-      entry[initial.has(o.name) ? 'initial' : 'lazy'] += bytesInOutput;
+      entry[initial.has(o.name) ? 'initial' : 'lazy'] += bytesInOutput * scale;
       packages.set(key, entry);
     }
   }
 
   return {
-    initial: {
-      raw: sum(initialFiles, 'raw'),
-      gzip: sum(initialFiles, 'gzip'),
-      files: initialFiles.length,
-    },
-    lazy: { raw: sum(lazyFiles, 'raw'), gzip: sum(lazyFiles, 'gzip'), files: lazyFiles.length },
-    total: { raw: sum(outputs, 'raw'), gzip: sum(outputs, 'gzip'), files: outputs.length },
+    initial: { raw: sum(initialFiles, 'raw'), gzip: sum(initialFiles, 'gzip') },
+    lazy: { raw: sum(lazyFiles, 'raw'), gzip: sum(lazyFiles, 'gzip') },
+    total: { raw: sum(outputs, 'raw'), gzip: sum(outputs, 'gzip') },
     packages,
   };
 }
 
+/** The initial budget of the production configuration, in bytes. */
+function loadInitialBudget(angularJson = 'angular.json') {
+  if (!existsSync(angularJson)) return null;
+  const units = { b: 1, kb: 1000, mb: 1000 * 1000, gb: 1000 * 1000 * 1000 };
+  const parse = (value) => {
+    const match = /^([\d.]+)\s*(b|kb|mb|gb)?$/i.exec(value ?? '');
+    return match ? parseFloat(match[1]) * units[(match[2] ?? 'b').toLowerCase()] : null;
+  };
+  for (const project of Object.values(
+    JSON.parse(readFileSync(angularJson, 'utf8')).projects ?? {},
+  )) {
+    const budgets = project.architect?.build?.configurations?.production?.budgets ?? [];
+    const initial = budgets.find((b) => b.type === 'initial');
+    if (initial)
+      return { warning: parse(initial.maximumWarning), error: parse(initial.maximumError) };
+  }
+  return null;
+}
+
 // 1 kB = 1000 bytes, as in the size table that ng build prints.
-const kb = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
+const size = (bytes) =>
+  bytes >= 1e6 ? `${(bytes / 1e6).toFixed(2)} MB` : `${(bytes / 1e3).toFixed(1)} kB`;
+
 function delta(head, base) {
-  if (base === undefined) return '';
-  const diff = head - base;
-  if (diff === 0) return '±0';
-  const pct = base ? ` (${diff > 0 ? '+' : ''}${((diff / base) * 100).toFixed(1)}%)` : '';
-  return `${diff > 0 ? '+' : '−'}${kb(Math.abs(diff))}${pct}`;
+  const diff = Math.round(head - base);
+  if (Math.abs(diff) < 1) return '±0';
+  const sign = diff > 0 ? '+' : '−';
+  const pct = base ? ` (${sign}${Math.abs((diff / base) * 100).toFixed(1)}%)` : '';
+  const mark = Math.abs(diff) < 100 ? '' : diff > 0 ? '🔴 ' : '🟢 ';
+  return `${mark}${sign}${size(Math.abs(diff))}${pct}`;
+}
+
+function bar(fraction, width = 20) {
+  const filled = Math.max(0, Math.min(width, Math.round(fraction * width)));
+  return '█'.repeat(filled) + '░'.repeat(width - filled);
+}
+
+function report(head, base, { baseMissing = false, budget = null } = {}) {
+  const lines = [MARKER, '## 📦 Bundle size', ''];
+  if (baseMissing) {
+    lines.push(
+      '> No baseline: the base commit did not produce a build, so only this PR is shown.',
+      '',
+    );
+  }
+
+  lines.push(
+    `| | ${KINDS.map(([, label]) => label).join(' | ')} |`,
+    `|---|${KINDS.map(() => '---:').join('|')}|`,
+  );
+  lines.push(`| **Raw** | ${KINDS.map(([k]) => size(head[k].raw)).join(' | ')} |`);
+  if (base)
+    lines.push(`| Change | ${KINDS.map(([k]) => delta(head[k].raw, base[k].raw)).join(' | ')} |`);
+  lines.push(`| **Gzip** | ${KINDS.map(([k]) => size(head[k].gzip)).join(' | ')} |`);
+  if (base)
+    lines.push(`| Change | ${KINDS.map(([k]) => delta(head[k].gzip, base[k].gzip)).join(' | ')} |`);
+  lines.push('');
+
+  if (budget?.error) {
+    const used = head.initial.raw / budget.error;
+    const warning =
+      budget.warning && head.initial.raw > budget.warning ? ' ⚠️ over the warning budget' : '';
+    lines.push(
+      `Initial vs. error budget of ${size(budget.error)}: \`${bar(used)}\` ${(used * 100).toFixed(0)}%${warning}`,
+      '',
+    );
+  }
+
+  const names = new Set([...head.packages.keys(), ...(base ? base.packages.keys() : [])]);
+  const zero = { initial: 0, lazy: 0 };
+  const rows = [...names].map((name) => ({
+    name,
+    head: head.packages.get(name) ?? zero,
+    base: base?.packages.get(name) ?? zero,
+  }));
+
+  if (base) {
+    const changed = rows
+      .map((r) => ({ ...r, diff: r.head.initial + r.head.lazy - (r.base.initial + r.base.lazy) }))
+      .filter((r) => Math.abs(r.diff) >= 100)
+      .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+    lines.push(`<details><summary>Changed packages (${changed.length})</summary>`, '');
+    if (changed.length === 0) {
+      lines.push('No package changed by 100 bytes or more.', '');
+    } else {
+      lines.push(
+        '| Package | Initial | Change | On demand | Change |',
+        '|---|---:|---:|---:|---:|',
+        ...changed
+          .slice(0, PACKAGE_ROWS)
+          .map(
+            (r) =>
+              `| \`${r.name}\` | ${size(r.head.initial)} | ${delta(r.head.initial, r.base.initial)} | ${size(r.head.lazy)} | ${delta(r.head.lazy, r.base.lazy)} |`,
+          ),
+        '',
+      );
+    }
+    lines.push('</details>', '');
+  }
+
+  const largest = [...rows].sort(
+    (a, b) => b.head.initial - a.head.initial || b.head.lazy - a.head.lazy,
+  );
+  lines.push(
+    '<details><summary>Largest packages</summary>',
+    '',
+    '| Package | Initial | On demand |',
+    '|---|---:|---:|',
+    ...largest
+      .slice(0, PACKAGE_ROWS)
+      .map((r) => `| \`${r.name}\` | ${size(r.head.initial)} | ${size(r.head.lazy)} |`),
+    '',
+    'Minified sizes before compression. To explore the bundle locally, run `pnpm run size` and open',
+    '`dist/phased/browser-stats.json` in the [esbuild bundle analyzer](https://esbuild.github.io/analyze/).',
+    '',
+    '</details>',
+  );
+  return lines.join('\n');
 }
 
 const [headDir, baseDir] = process.argv.slice(2);
@@ -106,84 +225,6 @@ if (!head) {
   process.exit(1);
 }
 const base = baseDir ? loadBuild(baseDir) : null;
-
-const lines = ['## Bundle size', ''];
-if (baseDir && !base) {
-  lines.push(
-    '> No baseline: the base branch did not produce a build, so only this branch is shown.',
-    '',
-  );
-}
-if (base) {
-  lines.push(
-    '| | Raw | Δ raw | Gzip | Δ gzip |',
-    '|---|---:|---:|---:|---:|',
-    ...['initial', 'lazy', 'total'].map(
-      (k) =>
-        `| **${k[0].toUpperCase() + k.slice(1)}** | ${kb(head[k].raw)} | ${delta(head[k].raw, base[k].raw)} | ${kb(head[k].gzip)} | ${delta(head[k].gzip, base[k].gzip)} |`,
-    ),
-  );
-} else {
-  lines.push(
-    '| | Files | Raw | Gzip |',
-    '|---|---:|---:|---:|',
-    ...['initial', 'lazy', 'total'].map(
-      (k) =>
-        `| **${k[0].toUpperCase() + k.slice(1)}** | ${head[k].files} | ${kb(head[k].raw)} | ${kb(head[k].gzip)} |`,
-    ),
-  );
-}
-lines.push(
-  '',
-  'Initial = loaded on startup (budgeted in angular.json). Lazy = loaded on demand.',
-  '',
+console.log(
+  report(head, base, { baseMissing: Boolean(baseDir) && !base, budget: loadInitialBudget() }),
 );
-
-const names = new Set([...head.packages.keys(), ...(base ? base.packages.keys() : [])]);
-const zero = { initial: 0, lazy: 0 };
-let rows = [...names].map((name) => ({
-  name,
-  head: head.packages.get(name) ?? zero,
-  base: base?.packages.get(name) ?? zero,
-}));
-
-if (base) {
-  const changed = rows
-    .map((r) => ({ ...r, diff: r.head.initial + r.head.lazy - (r.base.initial + r.base.lazy) }))
-    .filter((r) => Math.abs(r.diff) >= 100)
-    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
-  lines.push('### Changed packages', '');
-  if (changed.length === 0) {
-    lines.push('No package changed by 100 bytes or more.', '');
-  } else {
-    lines.push(
-      '| Package | Initial | Δ initial | Lazy | Δ lazy |',
-      '|---|---:|---:|---:|---:|',
-      ...changed
-        .slice(0, PACKAGE_ROWS)
-        .map(
-          (r) =>
-            `| \`${r.name}\` | ${kb(r.head.initial)} | ${delta(r.head.initial, r.base.initial)} | ${kb(r.head.lazy)} | ${delta(r.head.lazy, r.base.lazy)} |`,
-        ),
-      '',
-    );
-  }
-}
-
-rows = rows.sort((a, b) => b.head.initial - a.head.initial || b.head.lazy - a.head.lazy);
-lines.push(
-  '<details><summary>Largest contributors (minified, before compression)</summary>',
-  '',
-  '| Package | Initial | Lazy |',
-  '|---|---:|---:|',
-  ...rows
-    .slice(0, PACKAGE_ROWS)
-    .map((r) => `| \`${r.name}\` | ${kb(r.head.initial)} | ${kb(r.head.lazy)} |`),
-  '',
-  'To explore the bundle, run `pnpm run size` and open `dist/phased/browser-stats.json` in the',
-  '[esbuild bundle analyzer](https://esbuild.github.io/analyze/), or run `pnpm run display`.',
-  '',
-  '</details>',
-);
-
-console.log(lines.join('\n'));
