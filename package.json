@@ -14,7 +14,7 @@
     "storybook": "ng run phased:storybook",
     "build-storybook": "ng run phased:build-storybook",
     "playwright": "npx playwright test",
-    "size": "ng build --stats-json",
+    "size": "ng build --stats-json && node scripts/bundle-size-report.mjs dist/phased",
     "display": "npx esbuild-visualizer --metadata=dist/phased/browser-stats.json --open=true"
   },
   "private": true,

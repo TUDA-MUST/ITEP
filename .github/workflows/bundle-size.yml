@@ -1,0 +1,82 @@
+name: Bundle size
+
+# Builds the PR and its base branch for production and reports the bundle size
+# difference: in the job summary, and as a pull request artifact named "bundle-size"
+# (GitHub feature preview; viewers enable "Pull Request Artifacts" under Feature preview).
+
+on:
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: 24
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v7
+        with:
+          path: head
+      - name: Check out the base branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: '11.5.2'
+      - name: Use Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+          cache-dependency-path: |
+            head/pnpm-lock.yaml
+            base/pnpm-lock.yaml
+
+      - name: Build the pull request
+        working-directory: head
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm approve-builds --all
+          pnpm exec ng build --configuration production --stats-json
+
+      # The base may fail to build (for example over budget); the report then shows the PR alone.
+      - name: Build the base branch
+        working-directory: base
+        continue-on-error: true
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm approve-builds --all
+          pnpm exec ng build --configuration production --stats-json
+
+      - name: Write the report
+        run: |
+          node head/scripts/bundle-size-report.mjs head/dist/phased base/dist/phased > bundle-size.md
+          cat bundle-size.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Fork and Dependabot PRs get a read-only token, so they only get the job summary.
+      - name: Publish as pull request artifact
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-pr-artifact
+          gh pr-artifact publish "${{ github.event.pull_request.html_url }}" \
+            --name bundle-size \
+            --body-file bundle-size.md \
+            --commit "${{ github.event.pull_request.head.sha }}"
