@@ -1,0 +1,19 @@
+name: Bundle report
+
+# PR comment with bundle sizes and their change per package (initial / on demand),
+# plus an interactive Sonda report in the PR's "Artifacts" tab.
+# See https://github.com/axeljaeger/bundle-report-action
+
+on: pull_request
+
+jobs:
+  bundle-report:
+    uses: axeljaeger/bundle-report-action/.github/workflows/bundle-report.yml@v1
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      package-manager: pnpm
+      install-command: pnpm install --frozen-lockfile && pnpm approve-builds --all
+      dist: dist/phased/browser
+      stats: dist/phased/browser-stats.json
